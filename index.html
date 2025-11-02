@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Watchlist Filter</title>
+    <style>
+        :root {
+            --primary-color: #007bff;
+            --success-color: #28a745;
+            --light-color: #ffffff;
+            --text-color: #333;
+            --text-color-light: #555;
+            --border-color: #dee2e6;
+            --bg-color: #f8f9fa;
+            --shadow: 0 4px 12px rgba(0,0,0,0.05);
+            --shadow-hover: 0 6px 16px rgba(0,0,0,0.1);
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            margin: 0;
+            padding: 24px;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+        }
+
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 24px;
+        }
+
+        .controls-container {
+            padding: 24px;
+            background-color: var(--light-color);
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            margin-bottom: 24px;
+        }
+
+        .file-uploader {
+            text-align: center;
+            padding-bottom: 24px;
+            border-bottom: 1px solid var(--border-color);
+            margin-bottom: 24px;
+        }
+
+        .file-uploader span {
+            font-weight: 600;
+            font-size: 1.1em;
+            margin-bottom: 12px;
+            display: block;
+        }
+
+        /* Styled file input */
+        .file-input-label {
+            display: inline-block;
+            padding: 10px 16px;
+            background-color: var(--primary-color);
+            color: var(--light-color);
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: background-color 0.2s, box-shadow 0.2s;
+        }
+        .file-input-label:hover {
+            background-color: #0069d9;
+            box-shadow: var(--shadow);
+        }
+        #csvFileInput {
+            display: none;
+        }
+        #file-name {
+            display: block;
+            margin-top: 10px;
+            font-style: italic;
+            color: var(--text-color-light);
+        }
+
+        .filter-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 20px;
+            align-items: end;
+        }
+
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .filter-group label {
+            font-weight: 600;
+            margin-bottom: 8px;
+            font-size: 0.9em;
+            color: var(--text-color-light);
+        }
+
+        .filter-group input,
+        .filter-group select {
+            padding: 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            font-size: 1em;
+            background-color: #fff;
+        }
+
+        .btn-container {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 12px 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 1em;
+            font-weight: 600;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        .btn:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+
+        #filter-button {
+            background-color: var(--primary-color);
+            color: white;
+            flex: 1;
+        }
+        #filter-button:not(:disabled):hover {
+            background-color: #0069d9;
+            box-shadow: var(--shadow-hover);
+        }
+
+        #download-button {
+            background-color: var(--success-color);
+            color: white;
+            flex: 1;
+        }
+        #download-button:not(:disabled):hover {
+            background-color: #218838;
+            box-shadow: var(--shadow-hover);
+        }
+
+        .icon {
+            font-size: 1.1em;
+            line-height: 1;
+        }
+
+        #row-count {
+            text-align: center;
+            margin-bottom: 16px;
+            font-weight: 600;
+            color: var(--text-color-light);
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+            background-color: var(--light-color);
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 14px 18px;
+            border-bottom: 1px solid var(--border-color);
+            text-align: left;
+            white-space: nowrap;
+        }
+
+        th {
+            background-color: #fcfcfd;
+            font-weight: 600;
+            color: #444;
+            position: sticky;
+            top: 0;
+            font-size: 0.9em;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        tr:nth-child(even) {
+            background-color: var(--bg-color);
+        }
+
+        tr:hover {
+            background-color: #e9ecef;
+        }
+
+        #initial-message td {
+            text-align: center;
+            padding: 40px;
+            color: #888;
+            font-size: 1.1em;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Options Watchlist Filter</h1>
+
+    <div class="controls-container">
+        <div class="file-uploader">
+            <span>Upload your Watchlist CSV File</span>
+            <label for="csvFileInput" class="file-input-label">
+                <span class="icon">??</span> Choose File
+            </label>
+            <input type="file" id="csvFileInput" accept=".csv">
+            <span id="file-name">No file chosen</span>
+        </div>
+
+        <div class="filter-container">
+            <div class="filter-group">
+                <label for="filter-symbol">Symbol (contains)</label>
+                <input type="text" id="filter-symbol">
+            </div>
+            <div class="filter-group">
+                <label for="filter-volume">Min Volume</label>
+                <input type="number" id="filter-volume" placeholder="e.g., 1000">
+            </div>
+            <div class="filter-group">
+                <label for="filter-emacross">EMAcross_options</label>
+                <select id="filter-emacross">
+                    <option value="">All</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label for="filter-spread">Spread</label>
+                <select id="filter-spread">
+                    <option value="">All</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label for="filter-trend">Trend</label>
+                <select id="filter-trend">
+                    <option value="">All</option>
+                </select>
+            </div>
+            <div class="filter-group btn-container">
+                <label>&nbsp;</label>
+                <button id="filter-button" class="btn">
+                    <span class="icon">??</span> Filter
+                </button>
+                <button id="download-button" class="btn">
+                    <span class="icon">??</span> Download
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="row-count"></div>
+
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Symbol</th>
+                    <th>Bid</th>
+                    <th>Ask</th>
+                    <th>Volume</th>
+                    <th>Open.Int</th>
+                    <th>EMAcross_options</th>
+                    <th>Spread</th>
+                    <th>trend</th>
+                </tr>
+            </thead>
+            <tbody id="data-table-body">
+                <tr id="initial-message">
+                    <td colspan="8">Please upload a CSV file to begin.</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    let currentData = [];
+    let lastFilteredData = []; // Store filtered data for download
+    let tableHeaders = []; // Store headers for CSV download
+
+    // --- DOM Elements ---
+    const fileInput = document.getElementById('csvFileInput');
+    const fileNameEl = document.getElementById('file-name');
+    const tableBody = document.getElementById('data-table-body');
+    const rowCountEl = document.getElementById('row-count');
+    const filterButton = document.getElementById('filter-button');
+    const downloadButton = document.getElementById('download-button');
+
+    // --- Filter Inputs ---
+    const symbolInput = document.getElementById('filter-symbol');
+    const volumeInput = document.getElementById('filter-volume');
+    const emacrossSelect = document.getElementById('filter-emacross');
+    const spreadSelect = document.getElementById('filter-spread');
+    const trendSelect = document.getElementById('filter-trend');
+
+    // --- 1. FILE HANDLING ---
+    fileInput.addEventListener('change', handleFileSelect);
+
+    function handleFileSelect(event) {
+        const file = event.target.files[0];
+        if (!file) {
+            fileNameEl.textContent = 'No file chosen';
+            return;
+        }
+        fileNameEl.textContent = file.name; // Show selected file name
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const text = e.target.result;
+            processData(text);
+        };
+        reader.readAsText(file);
+    }
+
+    function processData(csvText) {
+        const parseResult = parseCSV(csvText);
+        if (parseResult.data.length === 0) {
+            console.error("No data parsed.");
+            tableBody.innerHTML = '<tr id="initial-message"><td colspan="8">Could not parse file. Please check format.</td></tr>';
+            return;
+        }
+
+        currentData = parseResult.data;
+        tableHeaders = parseResult.headers; // Store headers
+
+        populateDropdowns(currentData);
+
+        // --- APPLY DEFAULT FILTERS ---
+        // Set the dropdown values
+        emacrossSelect.value = 'Call';
+        spreadSelect.value = 'GOOD';
+        trendSelect.value = 'UP';
+
+        // Apply the filter
+        filterData();
+
+        // Enable buttons
+        filterButton.disabled = false;
+        downloadButton.disabled = false;
+    }
+
+    function parseCSV(text) {
+        const lines = text.split('\n');
+        // From your file, we know to skip 3 rows
+        if (lines.length < 5) {
+            console.error("File is too short or not in the expected format.");
+            return { headers: [], data: [] };
+        }
+
+        const headerLine = lines[3];
+        const headers = headerLine.trim().split(',');
+        const dataLines = lines.slice(4);
+
+        const csvSplitRegex = /,(?=(?:(?:[^"]*"){2})*[^"]*$)/; // Handles commas in quotes
+
+        const data = dataLines.map(line => {
+            line = line.trim();
+            if (!line) return null;
+
+            const values = line.split(csvSplitRegex);
+            if (values.length !== headers.length) {
+                console.warn("Skipping mismatched row:", line);
+                return null;
+            }
+
+            return headers.reduce((obj, header, index) => {
+                let value = values[index];
+                if (value) {
+                    value = value.replace(/^"|"$/g, ''); // Remove surrounding quotes
+                }
+
+                if (header === 'Volume' || header === 'Open.Int') {
+                    obj[header] = parseFloat(value.replace(/,/g, '')) || null;
+                } else {
+                    obj[header] = value;
+                }
+                return obj;
+            }, {});
+        }).filter(Boolean); // Filter out any null (skipped) rows
+
+        return { headers, data };
+    }
+
+    // --- 2. DYNAMIC DROPDOWNS ---
+    function populateDropdowns(data) {
+        emacrossSelect.innerHTML = '<option value="">All</option>';
+        spreadSelect.innerHTML = '<option value="">All</option>';
+        trendSelect.innerHTML = '<option value="">All</option>';
+
+        const emacrossValues = [...new Set(data.map(row => row.EMAcross_options))].sort();
+        const spreadValues = [...new Set(data.map(row => row.Spread))].sort();
+        const trendValues = [...new Set(data.map(row => row.trend))].sort();
+
+        emacrossValues.forEach(val => {
+            if (val) emacrossSelect.innerHTML += `<option value="${val}">${val}</option>`;
+        });
+        spreadValues.forEach(val => {
+            if (val) spreadSelect.innerHTML += `<option value="${val}">${val}</option>`;
+        });
+        trendValues.forEach(val => {
+            if (val) trendSelect.innerHTML += `<option value-"${val}">${val}</option>`;
+        });
+    }
+
+    // --- 3. TABLE RENDERING ---
+    function renderTable(dataToRender) {
+        tableBody.innerHTML = '';
+
+        if (dataToRender.length === 0) {
+            tableBody.innerHTML = '<tr id="initial-message"><td colspan="8">No matching records found.</td></tr>';
+            rowCountEl.textContent = 'Showing 0 rows';
+            return;
+        }
+
+        dataToRender.forEach(row => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${row.Symbol || ''}</td>
+                <td>${row.Bid || ''}</td>
+                <td>${row.Ask || ''}</td>
+                <td>${row.Volume ? row.Volume.toLocaleString() : 'N/A'}</td>
+                <td>${row['Open.Int'] ? row['Open.Int'].toLocaleString() : 'N/A'}</td>
+                <td>${row.EMAcross_options || ''}</td>
+                <td>${row.Spread || ''}</td>
+                <td>${row.trend || ''}</td>
+            `;
+            tableBody.appendChild(tr);
+        });
+        rowCountEl.textContent = `Showing ${dataToRender.length} of ${currentData.length} total rows`;
+    }
+
+    // --- 4. FILTERING LOGIC ---
+    function filterData() {
+        const symbolFilter = symbolInput.value.toLowerCase();
+        const volumeFilter = parseFloat(volumeInput.value) || 0;
+        const emacrossFilter = emacrossSelect.value;
+        const spreadFilter = spreadSelect.value;
+        const trendFilter = trendSelect.value;
+
+        const filteredData = currentData.filter(row => {
+            const symbolMatch = row.Symbol && row.Symbol.toLowerCase().includes(symbolFilter);
+            const volumeMatch = (row.Volume || 0) >= volumeFilter;
+            const emacrossMatch = !emacrossFilter || (row.EMAcross_options == emacrossFilter);
+            const spreadMatch = !spreadFilter || (row.Spread == spreadFilter);
+            const trendMatch = !trendFilter || (row.trend == trendFilter);
+
+            return symbolMatch && volumeMatch && emacrossMatch && spreadMatch && trendMatch;
+        });
+
+        lastFilteredData = filteredData; // Store for download
+        renderTable(filteredData);
+    }
+
+    // --- 5. DOWNLOAD CSV LOGIC ---
+    function downloadCSV() {
+        if (lastFilteredData.length === 0) {
+            alert("No data to download.");
+            return;
+        }
+
+        // Use the original headers
+        const headers = tableHeaders.join(',');
+
+        // Convert data rows to CSV strings
+        const csvRows = lastFilteredData.map(row => {
+            return tableHeaders.map(header => {
+                let value = row[header];
+                if (value === null || value === undefined) {
+                    return '';
+                }
+                value = String(value);
+                // Handle values with commas by quoting them
+                if (value.includes(',')) {
+                    return `"${value}"`;
+                }
+                return value;
+            }).join(',');
+        });
+
+        const csvContent = [headers, ...csvRows].join('\n');
+
+        // Create and trigger download
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'filtered_watchlist.csv';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    }
+
+    // --- INITIALIZE ---
+    filterButton.addEventListener('click', filterData);
+    downloadButton.addEventListener('click', downloadCSV);
+
+    // Disable buttons until file is loaded
+    filterButton.disabled = true;
+    downloadButton.disabled = true;
+});
+</script>
+
+</body>
+</html>
